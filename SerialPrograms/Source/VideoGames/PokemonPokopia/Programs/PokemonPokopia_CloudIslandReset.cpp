@@ -423,6 +423,8 @@ void CloudIslandReset::program(SingleSwitchProgramEnvironment& env, ProControlle
         delete_cloud_island_save(env, context);
         create_cloud_island_after_delete(env, context);
         stats.resets++;
+        env.update_stats();
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
 
         open_cloud_island_pc(env, context);
         if (COLLECT_MEW_STAMPS && !all_stamps_mew){

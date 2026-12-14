@@ -165,6 +165,7 @@ void GiftBerryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
 
         stats.m_attempts++;
         env.update_stats();
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
 
         if (found_berry){
             env.console.log("Found one target berry. Stop program.");

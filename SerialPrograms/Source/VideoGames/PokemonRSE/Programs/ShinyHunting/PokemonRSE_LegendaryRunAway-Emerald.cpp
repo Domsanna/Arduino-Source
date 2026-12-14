@@ -693,6 +693,7 @@ void LegendaryRunAwayEmerald::program(SingleSwitchProgramEnvironment& env, ProCo
 
         stats.resets++;
         env.update_stats();
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
     }
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);

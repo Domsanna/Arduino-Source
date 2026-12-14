@@ -242,6 +242,7 @@ void DailyItemFarmer::program(SingleSwitchProgramEnvironment& env, CancellableSc
 
         stats.skips++;
         env.update_stats();
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
     }
 
     if (FIX_TIME_WHEN_DONE){

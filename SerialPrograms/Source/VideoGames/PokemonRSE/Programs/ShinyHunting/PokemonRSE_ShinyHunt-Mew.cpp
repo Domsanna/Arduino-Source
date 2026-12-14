@@ -278,6 +278,7 @@ void ShinyHuntMew::program(SingleSwitchProgramEnvironment& env, ProControllerCon
 
         stats.resets++;
         env.update_stats();
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
     }
 
     if (GO_HOME_WHEN_DONE){

@@ -530,6 +530,7 @@ void FriendshipFarmer::program(SingleSwitchProgramEnvironment& env, ProControlle
 
                 ++stats.drinks_shared;
                 env.update_stats();
+                send_program_status_notification(env, NOTIFICATION_STATUS_OPTION);
             }
 
             env.log("Switching to next Party Member");
@@ -557,6 +558,7 @@ void FriendshipFarmer::program(SingleSwitchProgramEnvironment& env, ProControlle
 
             ++stats.hang_out_sessions;
             env.update_stats();
+            send_program_status_notification(env, NOTIFICATION_STATUS_OPTION);
         }
     }
 

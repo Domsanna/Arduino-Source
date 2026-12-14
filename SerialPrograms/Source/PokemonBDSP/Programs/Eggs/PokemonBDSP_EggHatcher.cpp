@@ -175,6 +175,33 @@ void EggHatcher::program(SingleSwitchProgramEnvironment& env, ProControllerConte
         stats.m_batches++;
     }
 
+    //  Put the last column back in the box. Otherwise the party is left full
+    //  of hatched Pokemon (which breaks the next run) and the last box's
+    //  hatches are not saved.
+    if (batches > 0){
+        if (use_video){
+            deposit_party_to_column(env.console, context, column);
+        }else{
+            deposit_party_to_column(context, column);
+        }
+        if (column == 5){
+            //  Box finished: select the next box so the next run starts there.
+            pbf_press_button(context, BUTTON_R, 160ms, GameSettings::instance().BOX_CHANGE_DELAY0);
+        }
+        if (use_video){
+            box_to_overworld(env.console, context);
+        }else{
+            box_to_overworld(context);
+        }
+        if (SAVE_AND_RESET){
+            if (use_video){
+                save_game(env.console, context);
+            }else{
+                save_game(context);
+            }
+        }
+    }
+
     env.update_stats();
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
     GO_HOME_WHEN_DONE.run_end_of_program(context);

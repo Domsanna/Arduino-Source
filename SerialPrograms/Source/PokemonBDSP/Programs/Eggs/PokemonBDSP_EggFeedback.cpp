@@ -24,18 +24,29 @@ namespace PokemonBDSP{
 
 
 void hatch_egg(VideoStream& stream, ProControllerContext& context){
+    if (!hatch_egg(stream, context, 8min)){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "No hatch detected after 8 minutes of spinning.",
+            stream
+        );
+    }
+}
+bool hatch_egg(VideoStream& stream, ProControllerContext& context, Milliseconds max_spin){
     //  Spin until egg starts hatching.
     do{
+        context.wait_for_all_requests();
         ShortDialogWatcher dialog;
         FrozenImageDetector frozen(COLOR_CYAN, {0, 0, 1, 0.5}, std::chrono::seconds(10), 20);
         if (dialog.detect(stream.video().snapshot())){
+            stream.log("Egg is hatching!");
             break;
         }
 
         int ret = run_until<ProControllerContext>(
             stream, context,
-            [](ProControllerContext& context){
-                egg_spin(context, false, 8min);
+            [max_spin](ProControllerContext& context){
+                egg_spin(context, false, max_spin);
             },
             {
                 {dialog},
@@ -53,11 +64,7 @@ void hatch_egg(VideoStream& stream, ProControllerContext& context){
                 stream
             );
         default:
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::SEND_ERROR_REPORT,
-                "No hatch detected after 8 minutes of spinning.",
-                stream
-            );
+            return false;
         }
     }while (false);
 
@@ -103,13 +110,13 @@ void hatch_egg(VideoStream& stream, ProControllerContext& context){
         switch (ret){
         case 0:
             stream.log("Returned to overworld.");
-            return;
+            return true;
         case 1:
             throw UserSetupError(stream.logger(), "Detected prompt. Please turn off nicknaming.");
         default:
             stream.log("Failed to detect overworld after 30 seconds. Did day/night change?", COLOR_RED);
 //            pbf_mash_button(context, BUTTON_ZL, 30000ms);
-            return;
+            return true;
         }
     }
 }
@@ -117,6 +124,30 @@ void hatch_party(VideoStream& stream, ProControllerContext& context, size_t eggs
     for (size_t c = 0; c < eggs; c++){
         hatch_egg(stream, context);
     }
+}
+size_t hatch_party(
+    VideoStream& stream, ProControllerContext& context,
+    Milliseconds first_egg_timeout, Milliseconds next_egg_timeout,
+    size_t max_eggs
+){
+    size_t hatched = 0;
+    while (hatched < max_eggs){
+        Milliseconds timeout = hatched == 0 ? first_egg_timeout : next_egg_timeout;
+        if (!hatch_egg(stream, context, timeout)){
+            break;
+        }
+        hatched++;
+        stream.log("Hatched " + std::to_string(hatched) + " egg(s) in this batch.");
+    }
+    if (hatched == 0){
+        stream.log(
+            "No egg hatched. Either this column has no eggs or the step count is set too low.",
+            COLOR_RED
+        );
+    }else if (hatched < max_eggs){
+        stream.log("No more eggs hatched. Assuming the rest of the column is not eggs.", COLOR_ORANGE);
+    }
+    return hatched;
 }
 
 void withdraw_1st_column_from_overworld(VideoStream& stream, ProControllerContext& context){
@@ -129,6 +160,15 @@ void withdraw_1st_column_from_overworld(VideoStream& stream, ProControllerContex
     pbf_move_right_joystick(context, {-1, 0}, 160ms, BOX_SCROLL_DELAY);
     pbf_move_right_joystick(context, {0, -1}, 160ms, BOX_SCROLL_DELAY);
     pbf_press_button(context, BUTTON_ZL, 160ms, BOX_PICKUP_DROP_DELAY);
+    box_to_overworld(stream, context);
+}
+void deposit_party_to_column(VideoStream& stream, ProControllerContext& context, uint8_t column){
+    overworld_to_box(stream, context);
+    deposit_party_to_column_in_box(context, column);
+}
+void swap_party(VideoStream& stream, ProControllerContext& context, uint8_t current_column){
+    overworld_to_box(stream, context);
+    swap_party_in_box(context, current_column);
     box_to_overworld(stream, context);
 }
 

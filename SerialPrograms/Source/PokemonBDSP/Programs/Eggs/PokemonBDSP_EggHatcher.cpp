@@ -4,8 +4,10 @@
  *
  */
 
+#include <algorithm>
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
@@ -13,6 +15,7 @@
 #include "PokemonBDSP/PokemonBDSP_Settings.h"
 #include "PokemonBDSP/Programs/PokemonBDSP_GameEntry.h"
 #include "PokemonBDSP/Programs/PokemonBDSP_GameNavigation.h"
+#include "PokemonBDSP_EggFeedback.h"
 #include "PokemonBDSP_EggRoutines.h"
 #include "PokemonBDSP_EggHatcher.h"
 
@@ -53,7 +56,7 @@ EggHatcher::EggHatcher()
     , BOXES_TO_HATCH(
         "<b>Boxes to Hatch:</b>",
         LockMode::LOCK_WHILE_RUNNING,
-        3
+        3, 1, 40
     )
     , SAVE_AND_RESET(
         "<b>Save and Reset:</b><br>After hatching a box, save the game and reset. This will recover from game crashes.",
@@ -85,6 +88,7 @@ EggHatcher::EggHatcher()
     PA_ADD_OPTION(BOXES_TO_HATCH);
     PA_ADD_OPTION(STEPS_TO_HATCH);
     PA_ADD_OPTION(SAVE_AND_RESET);
+    PA_ADD_OPTION(NOTIFICATIONS);
     PA_ADD_STATIC(m_advanced_options);
     PA_ADD_OPTION(SAFETY_TIME1);
     PA_ADD_OPTION(HATCH_DELAY0);
@@ -102,33 +106,71 @@ void EggHatcher::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     //  Connect the controller.
     require_player(env.console, context, BUTTON_L);
 
-    uint8_t batches = BOXES_TO_HATCH * 6;
+    //  With video, watch for each egg to hatch and check that the menus open
+    //  instead of relying on fixed timings. Without video, run blind.
+    context.wait_for_all_requests();
+    const bool use_video = (bool)env.console.video().snapshot();
+    if (use_video){
+        env.log("Video capture available. Watching the eggs hatch instead of using fixed timings.");
+    }else{
+        env.log("Video capture not available. Hatching blind with fixed timings.", COLOR_RED);
+    }
+
+    //  With feedback, the first egg may take longer than the estimate without
+    //  breaking anything, so allow extra time before giving up on a column.
+    const Milliseconds FIRST_EGG_TIMEOUT = INCUBATION_TIME + INCUBATION_TIME / 2 + SAFETY_TIME1.get();
+    const Milliseconds NEXT_EGG_TIMEOUT = std::max<Milliseconds>(SAFETY_TIME1.get(), 20000ms);
+
+    const uint16_t batches = (uint16_t)BOXES_TO_HATCH * 6;
     uint8_t column = 0;
-    for (uint8_t c = 0; c < batches; c++){
+    for (uint16_t c = 0; c < batches; c++){
         env.update_stats();
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
 
         if (c == 0){
-            withdraw_1st_column_from_overworld(context);
+            if (use_video){
+                withdraw_1st_column_from_overworld(env.console, context);
+            }else{
+                withdraw_1st_column_from_overworld(context);
+            }
         }else if (column < 5 || !SAVE_AND_RESET){
-            swap_party(context, column);
+            if (use_video){
+                swap_party(env.console, context, column);
+            }else{
+                swap_party(context, column);
+            }
             column++;
             if (column == 6){
                 column = 0;
             }
         }else{
-            deposit_party_to_column(context, 5);
-            pbf_press_button(context, BUTTON_R, 160ms, GameSettings::instance().BOX_CHANGE_DELAY0);
-            box_to_overworld(context);
-            save_game(context);
+            if (use_video){
+                deposit_party_to_column(env.console, context, 5);
+                pbf_press_button(context, BUTTON_R, 160ms, GameSettings::instance().BOX_CHANGE_DELAY0);
+                box_to_overworld(env.console, context);
+                save_game(env.console, context);
+            }else{
+                deposit_party_to_column(context, 5);
+                pbf_press_button(context, BUTTON_R, 160ms, GameSettings::instance().BOX_CHANGE_DELAY0);
+                box_to_overworld(context);
+                save_game(context);
+            }
             pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY0);
             reset_game_from_home(env, env.console, context, ConsoleSettings::instance().TOLERATE_SYSTEM_UPDATE_MENU_FAST);
-            withdraw_1st_column_from_overworld(context);
+            if (use_video){
+                withdraw_1st_column_from_overworld(env.console, context);
+            }else{
+                withdraw_1st_column_from_overworld(context);
+            }
             column = 0;
         }
 
         pbf_move_left_joystick(context, {-1, -1}, 1000ms, 0ms);
-        egg_spin(context, true, TOTAL_DELAY);
+        if (use_video){
+            hatch_party(env.console, context, FIRST_EGG_TIMEOUT, NEXT_EGG_TIMEOUT);
+        }else{
+            egg_spin(context, true, TOTAL_DELAY);
+        }
 
         stats.m_batches++;
     }

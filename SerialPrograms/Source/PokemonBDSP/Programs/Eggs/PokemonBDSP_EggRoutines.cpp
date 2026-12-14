@@ -79,9 +79,12 @@ void withdraw_1st_column_from_overworld(ProControllerContext& context){
     box_to_overworld(context);
 }
 void deposit_party_to_column(ProControllerContext& context, uint8_t column){
+    overworld_to_box(context);
+    deposit_party_to_column_in_box(context, column);
+}
+void deposit_party_to_column_in_box(ProControllerContext& context, uint8_t column){
     const Milliseconds BOX_SCROLL_DELAY = GameSettings::instance().BOX_SCROLL_DELAY0;
     const Milliseconds BOX_PICKUP_DROP_DELAY = GameSettings::instance().BOX_PICKUP_DROP_DELAY0;
-    overworld_to_box(context);
     pbf_press_button(context, BUTTON_Y, 160ms, 400ms);
     pbf_press_button(context, BUTTON_Y, 160ms, 400ms);
     pbf_move_right_joystick(context, {-1, 0}, 160ms, BOX_SCROLL_DELAY);
@@ -93,7 +96,12 @@ void deposit_party_to_column(ProControllerContext& context, uint8_t column){
     pbf_press_button(context, BUTTON_ZL, 160ms, BOX_PICKUP_DROP_DELAY);
 }
 void swap_party(ProControllerContext& context, uint8_t current_column){
-    deposit_party_to_column(context, current_column);
+    overworld_to_box(context);
+    swap_party_in_box(context, current_column);
+    box_to_overworld(context);
+}
+void swap_party_in_box(ProControllerContext& context, uint8_t current_column){
+    deposit_party_to_column_in_box(context, current_column);
 
     const Milliseconds BOX_SCROLL_DELAY = GameSettings::instance().BOX_SCROLL_DELAY0;
     const Milliseconds BOX_PICKUP_DROP_DELAY = GameSettings::instance().BOX_PICKUP_DROP_DELAY0;
@@ -109,7 +117,6 @@ void swap_party(ProControllerContext& context, uint8_t current_column){
         column_to_party(context, 0);
     }
     pbf_press_button(context, BUTTON_ZL, 160ms, BOX_PICKUP_DROP_DELAY);
-    box_to_overworld(context);
 }
 
 

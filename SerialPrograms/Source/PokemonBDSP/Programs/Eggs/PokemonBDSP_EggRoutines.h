@@ -24,6 +24,11 @@ void withdraw_1st_column_from_overworld(ProControllerContext& context);
 void deposit_party_to_column(ProControllerContext& context, uint8_t column);
 void swap_party(ProControllerContext& context, uint8_t current_column);
 
+//  The box part of the two routines above. Start inside the box system with
+//  the cursor in its default position. They end inside the box system.
+void deposit_party_to_column_in_box(ProControllerContext& context, uint8_t column);
+void swap_party_in_box(ProControllerContext& context, uint8_t current_column);
+
 
 }
 }
